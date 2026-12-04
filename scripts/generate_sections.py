@@ -1413,6 +1413,36 @@ def main():
             lines.append("Related verses for discussion, cite by reference only, do not quote them: " + ", ".join(entry["crossrefs"]))
         return "\n".join(lines)
 
+    def encyclopedia_lines(ref):
+        # Dec 2, 2026, step 5.2: the leader background note.
+        # One line per encyclopedia excerpt in this verse's
+        # bundle entry (at most one, per the 5.1 cap). Only
+        # when the bundle carries an encyclopedia field
+        # (flag --dict-encyc); a production bundle has none,
+        # so the leader prompt is unchanged there.
+        entry = phos.get(ref)
+        if not entry:
+            return ""
+        lines = []
+        for e in entry.get("encyclopedia", []):
+            lines.append(f"Background note, public domain, {e['title']}: {e['excerpt']}")
+        return "\n".join(lines)
+
+    def hitchcock_lines(ref):
+        # Dec 2, 2026, step 5.2: Hitchcock name meanings
+        # for the kid retelling, in plain words. Only the
+        # hitchcock source; no other dictionary entry ever
+        # reaches a kid prompt. Only when the bundle carries
+        # a dictionary field (flag --dict-encyc).
+        entry = phos.get(ref)
+        if not entry:
+            return ""
+        lines = []
+        for e in entry.get("dictionary", []):
+            if e.get("source") == "hitchcock":
+                lines.append(f"Name meaning, public domain, Hitchcock's Bible Names: {e['headword']} means {e['excerpt']}")
+        return "\n".join(lines)
+
     def build_study_notes(ref, angle):
         # v40, Nov 7, 2026: study-notes stage (topic path only).
         # The root flaw in the topic path is the SHAPE of the source,
@@ -3210,6 +3240,16 @@ def main():
                     f"<VERSE>{ref} - {verse_text[ref]}</VERSE>",
                     f"Devocional para adultos de este día, cuéntalo de nuevo para un niño: {a['body']}",
                 ]
+                _kid_hitch = hitchcock_lines(ref)
+                if _kid_hitch:
+                    # Dec 2, 2026, step 5.2: Hitchcock name
+                    # meanings, plain words for the child.
+                    _kid_lines.append(
+                        "Significados de nombres, dominio público, Hitchcock's Bible Names. "
+                        "Si alguno encaja en la historia de este día, puedes decir lo que significa "
+                        "el nombre con palabras sencillas para el niño, en español y con tus propias "
+                        "palabras (por ejemplo, «Aarón significa maestro»). No cites la entrada del diccionario.\n"
+                        + _kid_hitch)
                 if is_rhetorical_question(verse_text[ref]):
                     _kid_lines.append(rhetorical_rule())
                 _kid_lines += [
@@ -3229,6 +3269,16 @@ def main():
                     f"<VERSE>{ref} - {verse_text[ref]}</VERSE>",
                     f"Adult devotional for this day, retell this for a child: {a['body']}",
                 ]
+                _kid_hitch = hitchcock_lines(ref)
+                if _kid_hitch:
+                    # Dec 2, 2026, step 5.2: Hitchcock name
+                    # meanings, plain words for the child.
+                    _kid_lines.append(
+                        "Name meanings, public domain, Hitchcock's Bible Names. "
+                        "If one fits this day's story, you may say what the name means "
+                        "in plain words for the child, in your own words "
+                        "(for example, 'Aaron means teacher'). Do not quote the dictionary entry.\n"
+                        + _kid_hitch)
                 if is_rhetorical_question(verse_text[ref]):
                     _kid_lines.append(RHETORICAL_RULE)
                 _kid_lines += [
@@ -3553,6 +3603,16 @@ def main():
                         )
                     else:
                         _q_source = ""
+                    _q_encyc = encyclopedia_lines(qref)
+                    if _q_encyc:
+                        # Dec 2, 2026, step 5.2: leader
+                        # background note. The excerpt informs
+                        # the question's depth; it is never
+                        # quoted in the question itself.
+                        _q_source = (_q_source + "\n" if _q_source else "") + (
+                            "Nota de fondo para el líder, referencia de dominio público. "
+                            "Úsala solo para entender el fondo de este versículo; "
+                            "no la cites en la pregunta.\n" + _q_encyc)
                     _lp = [
                         "Escribe UNA pregunta para un grupo pequeño. Responde solo con JSON, sin markdown, sin explicación.",
                         f"Pasaje: {passage}. Versículo para esta pregunta: <VERSE>{qref} - {verse_text[qref]}</VERSE>",
@@ -3609,6 +3669,17 @@ def main():
                     )
                 else:
                     _q_source = ""
+                _q_encyc = encyclopedia_lines(qref)
+                if _q_encyc:
+                    # Dec 2, 2026, step 5.2: leader background
+                    # note. The encyclopedia excerpt informs the
+                    # question's depth; it is never quoted in the
+                    # question itself. Only when the bundle
+                    # carries an encyclopedia field.
+                    _q_source = (_q_source + "\n" if _q_source else "") + (
+                        "Background note for the leader, public-domain reference. "
+                        "Use it only to understand the background of this verse; "
+                        "do not quote it in the question.\n" + _q_encyc)
                 _lp = [
                 "Write ONE small-group question. Output JSON ONLY, no markdown, no explanation.",
                 f"Passage: {passage}. Verse for this question: <VERSE>{qref} - {verse_text[qref]}</VERSE>",
@@ -3942,6 +4013,29 @@ def main():
                 "text": v["text"],
             } for v in phos_topics],
             "source": "Topical data: OpenBible.info (CC BY 4.0).",
+        }
+    # Dec 3, 2026, step 5.3: the background note is leader-page
+    # metadata only, never prompt input (the prompt use was step
+    # 5.2). One entry per verse carrying an encyclopedia excerpt
+    # (at most one per verse, per the 5.1 cap), with the verse it
+    # belongs to, so the review page can show it and the pastor
+    # can drop it with its toggle, exactly like the other notes.
+    # No encyclopedia in the bundle means no backgroundNote field
+    # at all, so default packs are byte-identical to before.
+    background_entries = []
+    for v in phos.values():
+        for e in v.get("encyclopedia", []) or []:
+            background_entries.append({
+                "verse": v["reference"],
+                "headword": e.get("headword"),
+                "title": e.get("title"),
+                "source": e.get("source"),
+                "excerpt": e.get("excerpt"),
+            })
+    if background_entries:
+        draft["backgroundNote"] = {
+            "excerpts": background_entries,
+            "source": "Background references are public domain.",
         }
     # Nov 2, 2026, denomination labels: carry the bundle's voices
     # as metadata so review can show them labeled and the PDF

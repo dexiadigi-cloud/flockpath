@@ -15,8 +15,12 @@ Tables copied from the live DB (~/workspace/scripture-desk/data/study.db):
   Viz.Bible tables (7): places, place_verses, proper_names,
     proper_name_verses, morphology_codes_hebrew, morphology_codes_greek,
     topics_openbible (added in rebuild 2, Nov 19, 2026, Phase 3).
+  Encyclopedias (1): encyclopedias, 61,420 rows across 35 per-volume
+    source_ids, added Dec 3, 2026 for the 5.1 encyclopedia field.
+    PD-gated like the bundle builder's code gate: only rows whose
+    source carries a Public Domain rights basis.
 
-Deliberately NOT copied (v58 pattern): encyclopedias, sermons,
+Deliberately NOT copied (v58 pattern): sermons,
 theology, creeds, fathers, liturgy, strongs, synonyms, and the
 per-table *_sources companion tables (places_sources, names_sources,
 morphology_sources, dictionary_sources, lexicon_sources, etc.).
@@ -50,7 +54,7 @@ from pathlib import Path
 LIVE = Path("/home/hatch/workspace/scripture-desk/data/study.db")
 TABLES = [
     "sources", "crossrefs", "commentaries", "interlinear_words",
-    "lexicon", "devotionals", "dictionaries",
+    "lexicon", "devotionals", "dictionaries", "encyclopedias",
     "places", "place_verses", "proper_names", "proper_name_verses",
     "morphology_codes_hebrew", "morphology_codes_greek",
     "topics_openbible",
@@ -64,6 +68,7 @@ EXPECTED = {
     "lexicon": 55685,
     "devotionals": 2330,
     "dictionaries": 146174,
+    "encyclopedias": 61420,
     "places": 1342,
     "place_verses": 7600,
     "proper_names": 4237,
@@ -104,6 +109,11 @@ def main() -> int:
             new.execute(
                 f"INSERT INTO {table} SELECT * FROM live.{table} "
                 "WHERE source_id != 'rashi_genesis'")
+        elif table == "encyclopedias":
+            new.execute(
+                "INSERT INTO encyclopedias SELECT * FROM live.encyclopedias "
+                "WHERE source_id IN (SELECT source_id FROM live.sources "
+                "WHERE rights = 'Public Domain')")
         else:
             new.execute(f"INSERT INTO {table} SELECT * FROM live.{table}")
     # Indexes for the copied tables, exactly as in the live DB

@@ -278,6 +278,26 @@ const topicRef = (r) => {
 const topicsBlock = classicLeader && (pack.topicsNote?.verses?.length ?? 0)
   ? `\n\n_${isEs ? "Temas de fondo" : "Background - topics"}${pack.topicsNote.topic ? ` (${esc(pack.topicsNote.topic)})` : ""}:_\n${pack.topicsNote.verses.map((v) => `- ${esc(topicRef(v.verse))}: ${esc(v.text)}`).join("\n")}`
   : "";
+// Dec 3, 2026, step 5.4: the background note rides on
+// the leader page, after the topics note, one line per
+// excerpt (title, headword, verse, excerpt). It prints only
+// when the locked pack carries backgroundNote, so the review
+// toggle, which deletes that field, drops the note. The
+// excerpt is verbatim source text, so it prints in quotation
+// marks, per the Nov 3 quotation rule; the title is the
+// source attribution. The note-level source line is the
+// stored English sentence for an English pack and its
+// Spanish equivalent for a Spanish pack; the excerpt text
+// itself is the source's English, printed as stored.
+// The optional collect prints after it, labeled with its
+// book and year, only when the locked pack carries one
+// (no generation step produces one yet).
+const backgroundBlock = classicLeader && (pack.backgroundNote?.excerpts?.length ?? 0)
+  ? `\n\n_${isEs ? "Referencia de fondo" : "Background - reference"}:_\n${pack.backgroundNote.excerpts.map((e) => `- ${esc(e.title)} (${esc(e.headword)}, ${esc(formatRef(e.verse, lang))}): \u201C${esc(e.excerpt)}\u201D`).join("\n")}\n\n${isEs ? "Las referencias de fondo son de dominio público." : esc(pack.backgroundNote.source)}`
+  : "";
+const collectBlock = classicLeader && pack.collect
+  ? `\n\n_${isEs ? "Oración de apertura" : "Opening prayer"}: ${esc(pack.collect.book)} ${esc(pack.collect.year)}_\n\n${quote(pack.collect.text)}`
+  : "";
 const voiceLabel = (v) => `${v.title}${v.tradition_label ? ` (${v.tradition_label})` : ""}`;
 const sourceVoices = [
   ...(pack.phosVoices?.commentary ?? []),
@@ -291,6 +311,21 @@ const sourceLabels = [...new Set(sourceVoices.map(voiceLabel))];
 if (pack.placesNote?.places?.length) sourceLabels.push("Places: OpenBible.info (CC BY 4.0)");
 if (pack.namesNote?.names?.length) sourceLabels.push("Names: STEP Bible (CC BY 4.0)");
 if (pack.topicsNote?.verses?.length) sourceLabels.push("Topics: OpenBible.info (CC BY 4.0)");
+// Dec 3, 2026, step 5.4: the transparency sources line gains
+// the background sources, derived from the locked pack's own
+// backgroundNote excerpts (titles deduped, never hardcoded),
+// and the prayer source when a collect rides the pack. Word
+// notes get no segment yet: the pack stores no word-note
+// provenance (dictionary entries live in the bundle, not the
+// pack), so a "Word notes" claim would be invented, not
+// derived. Background sources are public domain by the 5.1
+// PD gate, so the public-domain sentence below needs no
+// correction for them.
+if (pack.backgroundNote?.excerpts?.length) {
+  const bgTitles = [...new Set(pack.backgroundNote.excerpts.map((e) => e.title))];
+  sourceLabels.push(`${isEs ? "Referencias de fondo" : "Background"}: ${bgTitles.join(", ")}`);
+}
+if (pack.collect) sourceLabels.push(`${isEs ? "Oración" : "Prayer"}: ${pack.collect.book} ${pack.collect.year}`);
 const hasPlaces = pack.placesNote?.places?.length ? true : false;
 const hasNames = pack.namesNote?.names?.length ? true : false;
 const hasTopics = pack.topicsNote?.verses?.length ? true : false;
@@ -322,7 +357,7 @@ if (hasPlaces && hasNames && hasTopics) {
 const sourcesBlock = classicLeader && sourceLabels.length
   ? `\n\n#text(9pt)[_${isEs ? "Fuentes de este paquete" : "Sources for this pack"}:_ ${esc(sourceLabels.join("; "))}. ${ccByNote}]`
   : "";
-const classicLeaderWithSources = classicLeader + placesBlock + namesBlock + topicsBlock + sourcesBlock;
+const classicLeaderWithSources = classicLeader + placesBlock + namesBlock + topicsBlock + backgroundBlock + collectBlock + sourcesBlock;
 
 // Nov 19, 2026, v60 fixes: 1,957 of the 2,198 hymns carry
 // no tune data, so a hymn with no tune prints no tune line
@@ -396,7 +431,9 @@ ${para(formatRefsInText(pack.leaderQuestions[0].question, lang))}
 // Nov 1, 2026, section toggles: the PDF renders only the
 // sections in the locked pack, in order, up to 9 pages for a
 // full pack without leader notes, up to 10 pages with places,
-// names, or topics notes (Jeremiah accepted 10 pages with notes
+// names, topics, or background notes (Dec 3, 2026, step 5.4:
+// the background note and collect ride the leader page the
+// same way, so they count toward the same 10-page cap),
 // Nov 19, 2026), and up to 11 pages when a long day passage
 // pushes a day page over (Jeremiah accepted 11 pages for long
 // passages Nov 20, 2026, after the v61 review pack ran 11 pages

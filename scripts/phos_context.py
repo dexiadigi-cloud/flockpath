@@ -51,6 +51,28 @@ presets whose voices live only there order nothing here, and
 their signup messages say so. This changes which excerpts the
 model sees, never the prompts, temps, gates, or verse text, so
 v23 generation logic is untouched.
+
+Dec 2, 2026, PHOS-USE-IN-PACKS step 5.1: Bundle v2 fields,
+--dict-encyc only. With the flag the bundle gains per-verse
+"dictionary" and "encyclopedia" fields (see _headwords_for_verse
+and the lookup helpers). Without it the bundle is byte-identical
+to before: the fields are absent and no extra query runs. The
+dictionary field draws headwords from the passage itself (proper
+names from the verse text, key nouns from the interlinear glosses,
+plus --topics words), 2-3 entries per verse, first 400 characters
+each, attributed by source. ISBE is filed under dictionaries but
+reads as an encyclopedia, so its entries go to the encyclopedia
+field, never the dictionary field. Webster 1913 is the last
+resort: it fires only for a verse-text headword in the
+ARCHAIC_WORDS list, and only when no Bible dictionary has the
+headword; gloss and topic words never take Webster.
+The encyclopedia field carries at most one excerpt per verse, by
+topic headword, from the encyclopedias table when the DB carries
+it, else ISBE. The trimmed bundle DB has no encyclopedias table,
+so on the Mac the encyclopedia field degrades to ISBE-only, never
+a crash. No source enters either field without a sources-table row
+whose rights say Public Domain (see pd_source_ids): CC BY sources
+are open but not public domain, so they never pass the gate.
 """
 import json
 import os
@@ -362,6 +384,216 @@ def _name_occurs_in_verse(name, name_forms_json, verse_text):
     return False
 
 
+# Dec 2, 2026, PHOS-USE-IN-PACKS step 5.1 (Bundle v2): caps
+# and source routing for the dictionary / encyclopedia fields.
+# 2-3 dictionary entries per verse, 1 encyclopedia excerpt per
+# verse, first 400 characters each, always attributed by source.
+DICT_EXCERPT_CHARS = 400
+DICT_PER_VERSE = 3
+ENCY_PER_VERSE = 1
+# ISBE is filed under dictionaries but reads as an encyclopedia:
+# its entries go to the encyclopedia field, never the dictionary
+# field. Webster 1913 is a general English dictionary, not a
+# Bible dictionary: last resort only, when no Bible dictionary
+# has the headword.
+ISBE_SOURCE = "isbe"
+WEBSTER_SOURCE = "webster1913"
+
+# Capitalized words that are NOT proper names: sentence openers,
+# pronouns, and the divine name. "God"/"Lord" are excluded as
+# headwords on purpose: they occur in nearly every verse and
+# would eat a dictionary slot on every day, and the v62
+# divine-name rule already says the divine name is never cited
+# as a proper name. BSB capitalizes divine pronouns too ("His
+# name", "Your rod"), so His/Him/Your/Yours are excluded the
+# same way. A passage-specific name still wins the slot.
+HEADWORD_STOPLIST = {
+    "The", "And", "But", "For", "When", "Then", "Now", "So",
+    "If", "In", "On", "To", "Of", "A", "An", "I", "He", "She",
+    "It", "They", "We", "You", "This", "That", "These", "Those",
+    "There", "Here", "As", "At", "By", "With", "From", "Is",
+    "Are", "Was", "Were", "Be", "Do", "Did", "Not", "No", "Yes",
+    "O", "Oh", "Let", "Come", "Go", "Say", "Said", "Says",
+    "God", "Lord", "His", "Him", "Your", "Yours",
+}
+
+
+# Dec 2, 2026, step 5.1: Webster 1913 fires only for a
+# genuinely archaic quoted word. Headwords come from modern BSB
+# verse text and modern interlinear glosses, so an open Webster
+# lookup returns noise for ordinary words ("Psalm", "Good",
+# "All" all fired in the first proof run). The narrow trigger
+# is this list: a verse-text headword in it, with no Bible
+# dictionary entry, may take a Webster entry. Gloss and topic
+# words never take Webster: they are modern English already.
+ARCHAIC_WORDS = {
+    "thee", "thou", "thy", "thine", "ye", "hath", "hast",
+    "doth", "dost", "saith", "sayeth", "verily", "begat",
+    "begotten", "shew", "shewed", "sheweth", "spake",
+    "speaketh", "cometh", "goeth", "liveth", "giveth",
+    "taketh", "maketh", "seeth", "heareth", "knoweth",
+    "thinketh", "worketh", "walketh", "dwelleth", "abideth",
+    "tarry", "tarrieth", "whence", "whither", "thence",
+    "hither", "thither", "yea", "nay", "lo", "behold",
+    "forasmuch", "insomuch", "wherefore", "whereunto",
+    "howbeit", "peradventure",
+}
+
+# Gloss words that are function words, not key nouns: possessive
+# pronouns, demonstratives, quantifiers, common adjectives. The
+# lexicon loop already drops articles and pronouns from the
+# lexicon itself, but a gloss like "his" or "good" still reaches
+# here as a headword candidate, and its dictionary hit is noise
+# ("His", "Your", "Good" all fired in the first proof run).
+GLOSS_STOPLIST = {
+    "his", "her", "hers", "its", "their", "theirs", "your",
+    "yours", "my", "mine", "our", "ours", "all", "any", "some",
+    "none", "one", "two", "three", "much", "many", "more",
+    "most", "other", "same", "own", "new", "old", "first",
+    "last", "great", "good", "high", "low", "long", "short",
+    "full", "little", "small", "big", "true", "whole", "only",
+    "even", "also", "very", "well", "thus", "then", "when",
+    "where", "there", "here", "how", "why", "what", "who",
+    "whom", "whose", "which", "that", "this", "these",
+    "those",
+}
+
+
+def pd_source_ids(con):
+    """Source ids with a sources-table row that is Public Domain.
+
+    Dec 2, 2026, step 5.1: no source enters a bundle without a
+    sources-table row whose rights say Public Domain. The rights
+    column holds exactly two values in this DB ("Public Domain",
+    "CC BY 4.0"); a CC BY source is open but NOT public domain,
+    so it never passes this gate. An older DB without a rights
+    column falls back to rights_basis containing "public domain";
+    a DB with neither column yields no PD sources, so the v2
+    fields stay empty instead of failing the bundle.
+    """
+    try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(sources)")}
+    except sqlite3.Error:
+        return set()
+    if not cols:
+        return set()
+    try:
+        if "rights" in cols:
+            rows = con.execute("SELECT source_id, rights FROM sources").fetchall()
+            return {r[0] for r in rows
+                    if (r[1] or "").strip().lower() == "public domain"}
+        if "rights_basis" in cols:
+            rows = con.execute(
+                "SELECT source_id, rights_basis FROM sources").fetchall()
+            return {r[0] for r in rows
+                    if "public domain" in (r[1] or "").lower()}
+    except sqlite3.Error:
+        return set()
+    return set()
+
+
+def _headwords_for_verse(verse_text, lex_out, topic_words):
+    """Candidate dictionary headwords for one verse, best first.
+
+    Proper names: capitalized words in the verse's own BSB text
+    (a printed proper name is capitalized), minus the stoplist
+    above. Key nouns: first gloss token of each lexicon content
+    word for the verse. Topic words last. Single words only;
+    dictionary terms are keyed by headword. The caller caps the
+    entries per verse; this only orders the candidates.
+    """
+    heads, seen = [], set()
+    for m in re.finditer(r"[A-Z][a-z]+(?:-[A-Z][a-z]+)?", verse_text or ""):
+        w = m.group(0)
+        if w in HEADWORD_STOPLIST or len(w) < 3 or w.lower() in seen:
+            continue
+        seen.add(w.lower())
+        heads.append(w)
+    for w in lex_out:
+        g = (w.get("gloss") or "").split("/")[0].strip().lower()
+        g = re.sub(r"[^a-z]", "", g)
+        if (len(g) >= 3 and g not in STOP_GLOSSES
+                and g not in GLOSS_STOPLIST and g not in seen):
+            seen.add(g)
+            heads.append(g)
+    for t in topic_words or []:
+        tl = re.sub(r"[^a-z]", "", (t or "").strip().lower())
+        if len(tl) >= 3 and tl not in seen:
+            seen.add(tl)
+            heads.append(tl)
+    return heads
+
+
+def _v2_entry(row, labels):
+    """One attributed v2 entry: headword, source, title, excerpt."""
+    lab = labels.get(row["source_id"], {})
+    return {
+        "headword": row["term"],
+        "source": row["source_id"],
+        "title": lab.get("title") or row["source_id"],
+        "tradition": lab.get("tradition"),
+        "tradition_label": lab.get("tradition_label"),
+        "sensitivity": lab.get("sensitivity"),
+        "excerpt": clean_excerpt(row["text"], DICT_EXCERPT_CHARS),
+    }
+
+
+def _lookup_dictionary(con, headword, pd_ids, labels, allow_webster=False):
+    """Dictionary rows for one headword, PD-gated, best first.
+
+    ISBE rows are NOT returned here: ISBE reads as an
+    encyclopedia and goes to the encyclopedia field (see
+    _lookup_encyclopedia). Webster 1913 is returned only when
+    allow_webster is true AND no Bible dictionary has the
+    headword: the helper enforces the last-resort rule itself,
+    so no caller can accidentally ship a Webster entry beside
+    a Bible-dictionary one. A headword with no PD dictionary
+    row returns [].
+    """
+    rows = con.execute(
+        "SELECT source_id, term, text FROM dictionaries "
+        "WHERE lower(term)=lower(?)",
+        (headword,)).fetchall()
+    out = []
+    for r in rows:
+        if r["source_id"] not in pd_ids or r["source_id"] == ISBE_SOURCE:
+            continue
+        if r["source_id"] == WEBSTER_SOURCE and not allow_webster:
+            continue
+        out.append(_v2_entry(r, labels))
+    if any(e["source"] != WEBSTER_SOURCE for e in out):
+        out = [e for e in out if e["source"] != WEBSTER_SOURCE]
+    out.sort(key=lambda e: 1 if e["source"] == WEBSTER_SOURCE else 0)
+    return out
+
+
+def _lookup_encyclopedia(con, headword, pd_ids, labels, has_encyc, has_dict):
+    """One encyclopedia background entry for a headword, or None.
+
+    The real encyclopedias table first, when the DB carries it;
+    then ISBE from the dictionaries table. The trimmed bundle DB
+    has no encyclopedias table, so on the Mac the field degrades
+    to ISBE-only, never a crash. A non-PD source never returns.
+    """
+    if has_encyc:
+        rows = con.execute(
+            "SELECT source_id, term, text FROM encyclopedias "
+            "WHERE lower(term)=lower(?)",
+            (headword,)).fetchall()
+        for r in rows:
+            if r["source_id"] in pd_ids:
+                return _v2_entry(r, labels)
+    if has_dict:
+        rows = con.execute(
+            "SELECT source_id, term, text FROM dictionaries "
+            "WHERE source_id=? AND lower(term)=lower(?)",
+            (ISBE_SOURCE, headword)).fetchall()
+        for r in rows:
+            if r["source_id"] in pd_ids:
+                return _v2_entry(r, labels)
+    return None
+
+
 def main():
     args = sys.argv[1:]
     tradition = None
@@ -414,8 +646,19 @@ def main():
     if topics_translation not in ("bsb", "rv1909", "spabes"):
         print(f"Unknown translation: {topics_translation}", file=sys.stderr)
         return 2
+    # Dec 2, 2026, PHOS-USE-IN-PACKS step 5.1: Bundle v2 fields,
+    # --dict-encyc only. Without it the bundle is byte-identical
+    # to before: no dictionary / encyclopedia keys, no extra
+    # query. With it each verse gains "dictionary" (2-3 entries)
+    # and "encyclopedia" (0-1 excerpt). No prompt change here;
+    # that is step 5.2, and generate_from_plan.py does not pass
+    # this flag, so production packs are unchanged until then.
+    include_dict_encyc = False
+    if "--dict-encyc" in args:
+        include_dict_encyc = True
+        del args[args.index("--dict-encyc")]
     if len(args) != 2:
-        print("usage: phos_context.py <refs_csv> <out.json> [--tradition <key>] [--places] [--names] [--topics <topic>] [--translation <code>]", file=sys.stderr)
+        print("usage: phos_context.py <refs_csv> <out.json> [--tradition <key>] [--places] [--names] [--topics <topic>] [--translation <code>] [--dict-encyc]", file=sys.stderr)
         return 2
     refs = args[0].split(",")
     out_path = Path(args[1])
@@ -432,6 +675,22 @@ def main():
         for r in con.execute("SELECT source_id, title, tradition, tradition_label, sensitivity FROM sources"):
             labels[r[0]] = {"title": r[1], "tradition": r[2], "tradition_label": r[3], "sensitivity": r[4]}
     bundle = {"verses": [], "sources_note": "All study material is Public Domain, per Phos sources table. Commentary excerpts are excerpts, not whole entries. Cross-references are links, not quotes."}
+    # Dec 2, 2026, step 5.1: the PD gate and table guards are
+    # read once, and only when the flag is on, so the flag-off
+    # path runs no extra query at all. seen_* dedupe (headword,
+    # source) across the pack, so the same entry is never
+    # repeated on two days.
+    pd_ids = set()
+    has_dict = has_encyc = False
+    seen_dict_entries, seen_encyc_entries = set(), set()
+    if include_dict_encyc:
+        pd_ids = pd_source_ids(con)
+        has_dict = con.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='dictionaries'"
+        ).fetchone()[0] > 0
+        has_encyc = con.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='encyclopedias'"
+        ).fetchone()[0] > 0
     # Nov 16, 2026, v57 hard filter: count of opt-in voices
     # dropped for this pastor's tradition, printed below.
     opt_in_dropped = 0
@@ -510,13 +769,80 @@ def main():
             })
             if len(lex_out) >= 4:
                 break
-        bundle["verses"].append({
+        verse_entry = {
             "reference": ref,
             "text": verse_text,
             "crossrefs": [f"{r[0]} {r[1]}:{r[2]}" for r in xrefs],
             "commentary": comm_out,
             "lexicon": lex_out,
-        })
+        }
+        # Dec 2, 2026, step 5.1: per-verse dictionary and
+        # encyclopedia fields, flag only. Dictionary: headwords
+        # from this verse (proper names, then key nouns, then
+        # --topics words), 2-3 entries, Webster only when no
+        # Bible dictionary has the headword, ISBE never here.
+        # Encyclopedia: at most one excerpt, topic words first,
+        # then proper names, real encyclopedia table first,
+        # ISBE fallback. Both go through the v57 hard filter,
+        # same as commentary and devotionals.
+        if include_dict_encyc:
+            topic_words = include_topics.split() if include_topics else []
+            heads = _headwords_for_verse(verse_text, lex_out, topic_words)
+            dict_pool = []
+            if has_dict:
+                # Breadth first: one entry per headword, in
+                # headword order, so a day carries notes on
+                # several passage words instead of three sources
+                # on the first name. Depth second: remaining
+                # sources for the earliest headwords fill any
+                # slots left. Entries are marked seen only when
+                # actually taken below, never for pool entries
+                # cut off by the cap.
+                per_head = []
+                for h in heads:
+                    # Webster only for a verse-text headword in
+                    # the archaic list (capitalized here means it
+                    # came from the verse text, not a gloss or a
+                    # topic word); see ARCHAIC_WORDS. The helper
+                    # itself drops Webster whenever a Bible
+                    # dictionary has the headword.
+                    use = _lookup_dictionary(
+                        con, h, pd_ids, labels,
+                        allow_webster=(h[:1].isupper()
+                                       and h.lower() in ARCHAIC_WORDS))
+                    per_head.append([
+                        e for e in use
+                        if (e["headword"].lower(), e["source"])
+                        not in seen_dict_entries])
+                for lst in per_head:
+                    if lst:
+                        dict_pool.append(lst.pop(0))
+                for lst in per_head:
+                    dict_pool.extend(lst)
+            dict_out, dict_dropped = filter_opt_in(dict_pool, tradition)
+            opt_in_dropped += dict_dropped
+            dict_out = dict_out[:DICT_PER_VERSE]
+            for e in dict_out:
+                seen_dict_entries.add((e["headword"].lower(), e["source"]))
+            verse_entry["dictionary"] = dict_out
+            encyc_out = []
+            encyc_cands = list(topic_words)
+            encyc_cands += [h for h in heads if h[:1].isupper()]
+            for h in encyc_cands:
+                e = _lookup_encyclopedia(
+                    con, h, pd_ids, labels, has_encyc, has_dict)
+                if e is None:
+                    continue
+                key = (e["headword"].lower(), e["source"])
+                if key in seen_encyc_entries:
+                    continue
+                seen_encyc_entries.add(key)
+                encyc_out.append(e)
+                break
+            encyc_out, encyc_dropped = filter_opt_in(encyc_out, tradition)
+            opt_in_dropped += encyc_dropped
+            verse_entry["encyclopedia"] = encyc_out[:ENCY_PER_VERSE]
+        bundle["verses"].append(verse_entry)
     # Devotional anchors for any verse in the passage
     anchor_refs = []
     for ref in refs:
@@ -782,6 +1108,24 @@ def main():
               f"{len(bundle.get('topics', []))}")
         for t in bundle.get("topics", []):
             print(f"  {t['verse_ref']}: {t['text'][:100]}...")
+    # Dec 2, 2026, step 5.1: flag-only summary. When the
+    # encyclopedias table is absent (the trimmed bundle DB),
+    # the encyclopedia field is ISBE-only; that is the designed
+    # degradation, not a failure, so it is stated, not hidden.
+    if include_dict_encyc:
+        n_dict = sum(len(v.get("dictionary", [])) for v in bundle["verses"])
+        n_ency = sum(len(v.get("encyclopedia", [])) for v in bundle["verses"])
+        print(f"Dictionary entries: {n_dict}, encyclopedia entries: {n_ency}")
+        if not has_encyc:
+            print("  (no encyclopedias table in this DB; "
+                  "encyclopedia field is ISBE-only)")
+        for v in bundle["verses"]:
+            for e in v.get("dictionary", []):
+                print(f"  {v['reference']} dict: {e['headword']} "
+                      f"({e['source']}) - {e['excerpt'][:80]}...")
+            for e in v.get("encyclopedia", []):
+                print(f"  {v['reference']} encyc: {e['headword']} "
+                      f"({e['source']}) - {e['excerpt'][:80]}...")
     # Nov 16, 2026, v57 hard filter: opt-in voices excluded for
     # this tradition (0 is normal for a Catholic pastor and for
     # passages no opt-in voice anchors to).

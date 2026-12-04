@@ -279,7 +279,7 @@ export default function ReviewPage({ session, draftId }) {
   // from the final pack, not broken. A day is adult plus kid
   // together. Memory verse cannot be unchecked. At least one
   // day must stay, otherwise there is no pack to lock.
-  const [toggles, setToggles] = useState({ days: {}, leader: true, song: true, classic: true, places: true, names: true, topics: true, coloring: true, coverNote: true });
+  const [toggles, setToggles] = useState({ days: {}, leader: true, song: true, classic: true, places: true, names: true, topics: true, background: true, prayer: true, coloring: true, coverNote: true });
   // Nov 5, 2026, round-5: a pastor can accept a warning
   // ("This is fine") instead of editing or unchecking.
   // Accepted warnings are plain-text keys, so an edit that
@@ -411,6 +411,16 @@ export default function ReviewPage({ session, draftId }) {
     // Nov 19, 2026, Viz.Bible Phase 3: unchecking the topics
     // note drops it the same way, with its sources entry.
     if (!toggles.topics) delete p.topicsNote;
+    // Dec 3, 2026, step 5.3: unchecking the background note
+    // drops it from the locked pack, like the other notes.
+    // The draft in state keeps the field, so toggling it back
+    // on restores it.
+    if (!toggles.background) delete p.backgroundNote;
+    // Dec 3, 2026, step 5.3: unchecking the prayer drops the
+    // collect the same way. No generation step produces one
+    // yet, so this only fires for a hand-added or future
+    // collect; a pack without one is unaffected.
+    if (!toggles.prayer) delete p.collect;
     // Nov 5, 2026, round-3 cover note: unchecking the cover
     // note omits the whole block from the pack, like the
     // other sections. An empty summary, or a pastor note
@@ -714,7 +724,7 @@ export default function ReviewPage({ session, draftId }) {
       setNoteRef(initialPack.pastorNote?.verse?.reference ? fullRef(initialPack.pastorNote.verse.reference, initialPack.language ?? "en") : "");
       setNoteVerseStatus(initialPack.pastorNote?.verse?.text ? "found" : "");
     }
-    setToggles({ days: {}, leader: true, song: true, classic: true, places: true, names: true, topics: true, coloring: true, coverNote: true });
+    setToggles({ days: {}, leader: true, song: true, classic: true, places: true, names: true, topics: true, background: true, prayer: true, coloring: true, coverNote: true });
     setAcceptedWarnings([]);
   }
 
@@ -816,6 +826,8 @@ export default function ReviewPage({ session, draftId }) {
         {pack.placesNote?.places?.length ? <p><label><input type="checkbox" checked={toggles.places} disabled={ro} onChange={() => setToggles((t) => ({ ...t, places: !t.places }))} /> {t(appLanguage, "review.placesToggle")} ({pack.placesNote.places.map((p) => p.name).join(", ")})</label></p> : null}
         {pack.namesNote?.names?.length ? <p><label><input type="checkbox" checked={toggles.names} disabled={ro} onChange={() => setToggles((t) => ({ ...t, names: !t.names }))} /> {t(appLanguage, "review.namesToggle")} ({pack.namesNote.names.map((n) => n.name).join(", ")})</label></p> : null}
         {pack.topicsNote?.verses?.length ? <p><label><input type="checkbox" checked={toggles.topics} disabled={ro} onChange={() => setToggles((t) => ({ ...t, topics: !t.topics }))} /> {t(appLanguage, "review.topicsToggle")} ({pack.topicsNote.topic})</label></p> : null}
+        {pack.backgroundNote?.excerpts?.length ? <p><label><input type="checkbox" checked={toggles.background} disabled={ro} onChange={() => setToggles((t) => ({ ...t, background: !t.background }))} /> {t(appLanguage, "review.backgroundToggle")} ({pack.backgroundNote.excerpts.map((e) => `${e.title}: ${e.headword}`).join(", ")})</label></p> : null}
+        {pack.collect ? <p><label><input type="checkbox" checked={toggles.prayer} disabled={ro} onChange={() => setToggles((t) => ({ ...t, prayer: !t.prayer }))} /> {t(appLanguage, "review.prayerToggle")} ({pack.collect.book} {pack.collect.year})</label></p> : null}
         <p><label><input type="checkbox" checked={toggles.coloring} disabled={ro} onChange={() => setToggles((t) => ({ ...t, coloring: !t.coloring }))} /> {t(appLanguage, "review.coloringToggle")}</label></p>
         <p><label><input type="checkbox" checked={toggles.coverNote} disabled={ro} onChange={() => setToggles((t) => ({ ...t, coverNote: !t.coverNote }))} /> {t(appLanguage, "review.coverNoteToggle")}</label></p>
         <p><label><input type="checkbox" checked disabled /> {tf(appLanguage, "review.memoryAlways", { ref: fr(pack.memoryVerse.reference) })}</label></p>
