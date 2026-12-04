@@ -109,6 +109,13 @@ def main():
         else:
             print(f"unknown argument: {arg}", file=sys.stderr)
             return 2
+    # Dec 4, 2026, Phase A #24: fail fast on a plan missing
+    # the fields generation needs, before any model work
+    # starts, instead of dying on a KeyError halfway through.
+    if not isinstance(plan.get("refs"), list) or not plan["refs"]:
+        raise SystemExit("Confirmed plan is missing refs: cannot generate without passage references.")
+    if not plan.get("passage"):
+        raise SystemExit("Confirmed plan is missing passage: cannot generate without a passage.")
     refs = plan["refs"]
     # Nov 11, 2026, v54, Phase 4 flexible length: a plan
     # carries 3, 5, or 7 refs, one per day. Anything else is
@@ -189,7 +196,12 @@ def main():
     try:
         run(["python3", "scripts/phos_context.py", ",".join(refs), str(phos_path)] + tradition_arg + phos_flags)
         phos_arg = [str(phos_path)]
-    except subprocess.CalledProcessError:
+    # Dec 4, 2026, Phase A #23: run() raises RuntimeError on
+    # failure, never CalledProcessError, so the old handler
+    # was dead code and a Phos failure aborted the whole job.
+    # Catch RuntimeError (keeping CalledProcessError for
+    # safety) so the pack continues without the bundle.
+    except (subprocess.CalledProcessError, RuntimeError):
         print("Phos bundle failed for this passage, continuing without it. Verse text is still in the prompt, quotes are still store-filled.")
     # 2b. Angles, overnight Oct 31, 2026, Step 2: if the plan
     # carries no angles, derive them from Phos, never from the
@@ -283,7 +295,9 @@ def main():
     draft["dayCount"] = day_count
     draft_path.write_text(json.dumps(draft, ensure_ascii=False, indent=1), encoding="utf-8")
     report(section_base + 2 * day_count + 2, "Matching a hymn")
-    topics = ",".join(plan.get("topics", []))
+    # Dec 4, 2026, Phase A #24: a plan may carry
+    # "topics": null; .get() alone still crashes the join.
+    topics = ",".join(plan.get("topics") or [])
     # Nov 3, 2026, Mac test package: Hymn Desk is no longer
     # assumed to live in the VM's workspace. A hymn-desk
     # folder next to the app (the Mac package layout) wins,

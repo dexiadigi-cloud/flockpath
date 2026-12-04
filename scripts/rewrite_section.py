@@ -34,7 +34,13 @@ def _fold(s):
 
 
 def norm_words(s):
-    return [re.sub(r"[^a-z0-9]", "", w.lower()) for w in _fold(s).split() if re.sub(r"[^a-z0-9]", "", w.lower())]
+    # Dec 4, 2026, Phase A #22: the JS tokeniser from
+    # lib/quality.mjs, not a per-word strip. The old
+    # version stripped non-alphanumerics inside each word
+    # ("LORD's" -> "lords"); the JS side replaces them
+    # with a space first ("LORD's" -> "lord", "s"), so
+    # the two sides disagreed on what counts as a quote.
+    return re.sub(r"[^a-z0-9\s]", " ", _fold(s).lower()).split()
 
 
 def has_verbatim_run(paragraph, verse_text):

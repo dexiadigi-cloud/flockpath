@@ -1,0 +1,121 @@
+{
+ "id": "generated-genesis-1",
+ "title": "God Made It Good",
+ "passage": "Genesis 1",
+ "pastorName": "Sample Pastor",
+ "church": "Sample Church",
+ "memoryVerse": {
+  "reference": "GEN 1:1"
+ },
+ "adultDevotionals": [
+  {
+   "day": "Monday",
+   "title": "Day One: The Beginning",
+   "scripture": {
+    "reference": "GEN 1:1"
+   },
+   "body": "On the first day, God created the heavens and the earth. He spoke them into being, and they were formed. The sky was there, and the earth was there, and everything was still.",
+   "prayer": "Thank you, God, for making the world and everything in it. We praise you for your creation."
+  },
+  {
+   "day": "Tuesday",
+   "title": "Day Two: Light and Darkness",
+   "scripture": {
+    "reference": "GEN 1:3"
+   },
+   "body": "On the second day, God separated light from darkness. He made the sun and moon to shine and guide us.",
+   "prayer": "We ask for wisdom to see the light and understand the world around us."
+  },
+  {
+   "day": "Wednesday",
+   "title": "Day Three: Sky and Earth",
+   "scripture": {
+    "reference": "GEN 1:27"
+   },
+   "body": "On the third day, God created the sky and the earth. He made the clouds and the rain to come down and water the land.",
+   "prayer": "We thank God for the sky and the earth, and for the rain that helps us grow."
+  },
+  {
+   "day": "Thursday",
+   "title": "Day Four: Land and Life",
+   "scripture": {
+    "reference": "GEN 1:31"
+   },
+   "body": "On the fourth day, God created land and life. He made plants, animals, and people to live on the earth.",
+   "prayer": "We praise God for the life that grows on the earth and the creatures that share it."
+  },
+  {
+   "day": "Friday",
+   "title": "Day Five: God's Completion",
+   "scripture": {
+    "reference": "GEN 1:1"
+   },
+   "body": "On the fifth day, God completed the creation. He made the sun, moon, and stars to shine and guide us.",
+   "prayer": "We thank God for the beauty and balance of the world around us."
+  }
+ ],
+ "kidDevotionals": [
+  {
+   "day": "Monday",
+   "title": "The Big Bang",
+   "retelling": "God made the sky and the earth. He spoke them into being. The sky is up, and the earth is down. Everything is still.",
+   "activity": "Draw a picture of the sky and earth. Use colors to show the sky and the earth."
+  },
+  {
+   "day": "Tuesday",
+   "title": "Light and Darkness",
+   "retelling": "God made light and darkness. He made the sun and moon to shine and help us see.",
+   "activity": "Use a flashlight to show light and a dark room to show darkness. Make a simple shadow puppet show."
+  },
+  {
+   "day": "Wednesday",
+   "title": "Sky and Earth",
+   "retelling": "God made the sky and the earth. He made the clouds and the rain to come down and water the land.",
+   "activity": "Create a simple cloud with a paper towel and water. Make a raindrop with a dropper."
+  },
+  {
+   "day": "Thursday",
+   "title": "Land and Life",
+   "retelling": "God made land and life. He made plants, animals, and people to live on the earth.",
+   "activity": "Plant seeds in a small pot. Watch them grow over the weeks."
+  },
+  {
+   "day": "Friday",
+   "title": "God's Completion",
+   "retelling": "God made the sun, moon, and stars to shine and guide us. Everything is complete.",
+   "activity": "Make a simple sun with a flashlight and a shadow puppet to show the sun and moon."
+  }
+ ],
+ "leaderQuestions": [
+  {
+   "question": "What did God do on the first day?",
+   "leaderNote": "Focus on the creation of the heavens and the earth."
+  },
+  {
+   "question": "What did God do on the second day?",
+   "leaderNote": "Talk about the separation of light and darkness."
+  },
+  {
+   "question": "What did God do on the third day?",
+   "leaderNote": "Discuss the creation of the sky and the earth."
+  },
+  {
+   "question": "What did God do on the fourth day?",
+   "leaderNote": "Focus on the creation of land and life."
+  },
+  {
+   "question": "What did God do on the fifth day?",
+   "leaderNote": "Emphasize the completion of creation."
+  }
+ ],
+ "chorus": {
+  "title": "We Are Created",
+  "original": true,
+  "chordPro": "C G Am F C\nG C Am F C"
+ },
+ "coloring": {
+  "title": "Creation Sky and Earth",
+  "description": "Create a colorful picture of the sky and earth. Use bright colors to show the sky and the earth.",
+  "svgTemplateId": "creation-sky-earth-v1"
+ }
+}

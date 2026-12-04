@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { writeFileSync, mkdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { verifySession, loadLibrary } from "../../../../lib/auth.mjs";
+import { isNarrationId } from "../../../../lib/narration.mjs";
 
 const run = promisify(execFile);
 
@@ -22,6 +23,11 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const id = String(body.id ?? "").trim();
   if (!id) return Response.json({ ok: false, error: "Pack id required." }, { status: 400 });
+  // Dec 4, 2026, Phase A #2: re-check the id here, before
+  // any file path is built from it. A pack id is a job id
+  // or the demo exception; anything else (including a
+  // traversal string) is refused outright.
+  if (!isNarrationId(id)) return Response.json({ ok: false, error: "Unknown pack id." }, { status: 400 });
   const entry = loadLibrary().find((e) => e.id === id && e.email === s.email);
   // Nov 11, 2026, v52: this builds a PDF for any pack in the
   // library, locked or personal. The PDF builder renders by

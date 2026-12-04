@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { checkQuality, assignDays } from "../lib/quality.mjs";
 
-const generated = JSON.parse(readFileSync(new URL("../data/generated-pack-draft.json", import.meta.url), "utf-8"));
-const sample = JSON.parse(readFileSync(new URL("../data/sample-pack.json", import.meta.url), "utf-8"));
+// Dec 4, 2026, Phase A #3: fixtures live under test/fixtures/
+// (committed) instead of the uncommitted data/ files.
+const generated = JSON.parse(readFileSync(new URL("../test/fixtures/generated-pack-draft.json", import.meta.url), "utf-8"));
+const sample = JSON.parse(readFileSync(new URL("../test/fixtures/sample-pack.json", import.meta.url), "utf-8"));
 
 const g = checkQuality(generated);
 console.log("Generated draft (Step 4, before quality gate):");

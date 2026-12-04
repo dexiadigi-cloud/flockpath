@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { verifySession, getPastor, saveToLibrary } from "../../../../lib/auth.mjs";
+import { verifySession, getPastor, loadLibrary, saveToLibrary } from "../../../../lib/auth.mjs";
 import { Pack, verifyPack } from "../../../../lib/pack.mjs";
 
 // Nov 11, 2026, v52, Phase 2 member mode: saving a personal
@@ -29,6 +29,10 @@ export async function POST(request) {
   if ((pack.mode ?? "pastor") !== "member") return Response.json({ ok: false, error: "This pack is not a member pack." }, { status: 400 });
   const parsed = Pack.safeParse(pack);
   if (!parsed.success) return Response.json({ ok: false, error: `Pack does not verify: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" ")}` }, { status: 400 });
+  // Dec 4, 2026, Phase A #2: a pack id already in the
+  // library under another email cannot be saved here.
+  const ownedByOther = loadLibrary().find((e) => e.id === parsed.data.id && e.email !== s.email);
+  if (ownedByOther) return Response.json({ ok: false, error: "That pack id already belongs to another account." }, { status: 400 });
   let verseStore = {};
   // Nov 11, 2026, v53: the pack's translation picks the store
   // files, so a Spanish personal study verifies against the
@@ -60,6 +64,6 @@ export async function POST(request) {
     // is personal, so no locked state can be smuggled in.
     pack: { ...parsed.data, status: "draft" },
   };
-  saveToLibrary(entry);
+  await saveToLibrary(entry);
   return Response.json({ ok: true, entry });
 }

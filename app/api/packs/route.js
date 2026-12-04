@@ -58,6 +58,12 @@ export async function POST(request) {
   if (!verified.ok) return Response.json({ ok: false, error: `Pack does not verify: ${verified.errors.join(" ")}` }, { status: 400 });
   if (verified.pack.lockHash !== body.lockHash) return Response.json({ ok: false, error: "Lock hash does not match the pack." }, { status: 400 });
   if (verified.pack.id !== body.id) return Response.json({ ok: false, error: "Pack id does not match the entry id." }, { status: 400 });
+  // Dec 4, 2026, Phase A #2: a pack id already in the
+  // library under another email cannot be saved here. The
+  // id is a job id, so a collision means a forged or
+  // replayed pack, not a shared pack.
+  const ownedByOther = loadLibrary().find((e) => e.id === verified.pack.id && e.email !== s.email);
+  if (ownedByOther) return Response.json({ ok: false, error: "That pack id already belongs to another account." }, { status: 400 });
   const entry = {
     id: verified.pack.id, title: verified.pack.title, passage: verified.pack.passage ?? "",
     email: s.email, pastorName: s.name, church: s.church,
@@ -65,7 +71,7 @@ export async function POST(request) {
     savedAt: new Date().toISOString(),
     pack: verified.pack,
   };
-  saveToLibrary(entry);
+  await saveToLibrary(entry);
   // Nov 20, 2026, v62, item 12: narration carries over to
   // the pack at approval. The pack id is the draft job id,
   // so the audio already lives under data/narration/<packId>/

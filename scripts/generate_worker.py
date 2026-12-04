@@ -284,6 +284,26 @@ def run_job(path, job):
     tag = f"job-{job['id']}"
     plan_path = JOBS / f"{job['id']}-plan.json"
     progress_path = JOBS / f"{job['id']}-progress.json"
+    # Dec 4, 2026, Phase A #24: fail fast on a job missing
+    # the fields the pipeline needs, before any model work
+    # starts. A job that would die after hours of generation
+    # with a KeyError (missing email) or a bad plan instead
+    # fails here, in seconds, with a clear error.
+    _plan = job.get("plan")
+    _missing = []
+    if not job.get("email"):
+        _missing.append("email")
+    if not isinstance(_plan, dict):
+        _missing.append("plan")
+    elif not isinstance(_plan.get("refs"), list) or not _plan["refs"]:
+        _missing.append("refs")
+    if _missing:
+        job["status"] = "failed"
+        job["error"] = f"Job is missing required field(s): {', '.join(_missing)}. Not started."
+        job["finishedAt"] = now()
+        save_job(path, job)
+        print(f"Failed: job {job['id']}: missing required field(s): {', '.join(_missing)}", flush=True)
+        return False
     # Nov 3, 2026, generation step display: drop any progress
     # left by an earlier run, so the pastor never sees a stale
     # step for a job that just restarted.
@@ -358,7 +378,7 @@ def run_job(path, job):
         draft_file.write_text(json.dumps({
             "id": draft["id"],
             "jobId": job["id"],
-            "email": job["email"],
+            "email": job.get("email", ""),
             "pastorName": job.get("pastorName", ""),
             "church": job.get("church", ""),
             "mode": job.get("mode", "pastor"),

@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { Pack, lockPack } from "../lib/pack.mjs";
 
-const store = JSON.parse(readFileSync(new URL("../data/engwebp-GEN.json", import.meta.url), "utf-8"));
-const sample = JSON.parse(readFileSync(new URL("../data/sample-pack.json", import.meta.url), "utf-8"));
+// Dec 4, 2026, Phase A #3: fixtures live under test/fixtures/
+// (committed, 5-verse store only) instead of the uncommitted
+// data/ verse stores. The sample pack's id is a valid
+// job-<16 hex> id, so it can lock under the lib/pack.mjs regex.
+const store = JSON.parse(readFileSync(new URL("../test/fixtures/verse-store-engwebp-gen.json", import.meta.url), "utf-8"));
+const sample = JSON.parse(readFileSync(new URL("../test/fixtures/sample-pack.json", import.meta.url), "utf-8"));
 
 const checks = [];
 function check(name, ok, detail = "") {

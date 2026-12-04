@@ -1,0 +1,130 @@
+{
+ "adultDevotionals": [
+  {
+   "body": "Before anything else existed, God was already there, and he made all things. Everything that exists came from his hand.",
+   "day": "Monday",
+   "prayer": "God, help us trust you as our Maker this week.",
+   "scripture": {
+    "reference": "GEN 1:1",
+    "text": "In the beginning, God created the heavens and the earth.",
+    "translation": "engwebp"
+   },
+   "title": "In the Beginning, God"
+  },
+  {
+   "body": "God speaks, and light answers. His word does what he says it will do.",
+   "day": "Tuesday",
+   "prayer": "Lord, shine your light into the dark corners of our week.",
+   "scripture": {
+    "reference": "GEN 1:3",
+    "text": "God said, “Let there be light,” and there was light.",
+    "translation": "engwebp"
+   },
+   "title": "Let There Be Light"
+  },
+  {
+   "body": "Every person carries God's image. That shapes how we treat each other at home, work, and church.",
+   "day": "Wednesday",
+   "prayer": "Father, help us see your image in every person we meet today.",
+   "scripture": {
+    "reference": "GEN 1:27",
+    "text": "God created man in his own image. In God’s image he created him; male and female he created them.",
+    "translation": "engwebp"
+   },
+   "title": "Made in His Image"
+  },
+  {
+   "body": "God looked at all he had made and called it very good. Creation is a gift to receive with thanks, not to take for granted.",
+   "day": "Thursday",
+   "prayer": "Creator God, thank you for a world you called very good.",
+   "scripture": {
+    "reference": "GEN 1:31",
+    "text": "God saw everything that he had made, and, behold, it was very good. There was evening and there was morning, a sixth day.",
+    "translation": "engwebp"
+   },
+   "title": "Very Good"
+  },
+  {
+   "body": "God blessed rest and made it holy. Rest is not laziness, it is part of the pattern God built into creation.",
+   "day": "Friday",
+   "prayer": "Lord, teach our family to rest well and trust you with unfinished work.",
+   "scripture": {
+    "reference": "GEN 2:3",
+    "text": "God blessed the seventh day, and made it holy, because he rested in it from all his work of creation which he had done.",
+    "translation": "engwebp"
+   },
+   "title": "Blessed Rest"
+  }
+ ],
+ "chorus": {
+  "chordPro": "[G]God made the heavens, [C]God made the earth\n[G]In the beginning, [D]God spoke first\n[G]And it was good, [C]it was very good\n[G]God made it [D]good, [G]God made it good",
+  "original": true,
+  "title": "God Made It Good"
+ },
+ "church": "Sample Church",
+ "coloring": {
+  "description": "A simple outline of sky, sun, land, and sea for ages 6-10 to color while the family talks about Genesis 1.",
+  "svgTemplateId": "creation-sky-earth-v1",
+  "title": "Creation Sky and Earth"
+ },
+ "id": "job-0123456789abcdef",
+ "kidDevotionals": [
+  {
+   "activity": "Draw the sky and the ground God made.",
+   "day": "Monday",
+   "retelling": "Before there was anything, God was there. Then God made the sky and the ground.",
+   "title": "God Made Everything"
+  },
+  {
+   "activity": "Turn the lights off and on, and say thank you for light.",
+   "day": "Tuesday",
+   "retelling": "God said, let there be light, and light came. God's words are powerful.",
+   "title": "God Said Light"
+  },
+  {
+   "activity": "Draw your family and write one kind thing about each person.",
+   "day": "Wednesday",
+   "retelling": "God made people special, made in his image, like a picture that shows what he is like.",
+   "title": "Made Like God"
+  },
+  {
+   "activity": "Name three good things God made that you saw today.",
+   "day": "Thursday",
+   "retelling": "When God finished making the world, he looked at it and said it was very good.",
+   "title": "Very Good World"
+  },
+  {
+   "activity": "Plan one quiet, happy rest activity for your family.",
+   "day": "Friday",
+   "retelling": "God blessed a day for rest and made it special, because rest is part of God's good plan.",
+   "title": "A Special Rest Day"
+  }
+ ],
+ "leaderQuestions": [
+  {
+   "leaderNote": "Keep the group on God as Maker first.",
+   "question": "What does Genesis 1 show us about who God is, before it shows us anything about us?"
+  },
+  {
+   "question": "Where in your week do you most need to remember that God's word does what he says?"
+  },
+  {
+   "question": "How does being made in God's image change how we treat someone we disagree with?"
+  },
+  {
+   "question": "What would blessed rest look like in your household this week, in practice?"
+  },
+  {
+   "question": "Which day of this pack will you try first at home, and what might get in the way?"
+  }
+ ],
+ "memoryVerse": {
+  "reference": "GEN 1:1",
+  "text": "In the beginning, God created the heavens and the earth.",
+  "translation": "engwebp"
+ },
+ "passage": "Genesis 1",
+ "pastorName": "Sample Pastor",
+ "status": "draft",
+ "title": "God Made It Good"
+}

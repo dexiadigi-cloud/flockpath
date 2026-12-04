@@ -5,8 +5,11 @@ import { lockPack } from "../lib/pack.mjs";
 // Nov 11, 2026, v53: the engwebp store retired with the BSB
 // migration (Nov 1); the test now runs against the BSB store
 // and translation "bsb". Test-only change, no product code.
-const store = JSON.parse(readFileSync(new URL("../data/bsb-GEN.json", import.meta.url), "utf-8"));
-const draft = JSON.parse(readFileSync(new URL("../data/generated-pack-draft.json", import.meta.url), "utf-8"));
+// Dec 4, 2026, Phase A #3: the store and draft are the committed
+// 5-verse fixtures under test/fixtures/, not the uncommitted
+// data/ files.
+const store = JSON.parse(readFileSync(new URL("../test/fixtures/verse-store-bsb-gen.json", import.meta.url), "utf-8"));
+const draft = JSON.parse(readFileSync(new URL("../test/fixtures/generated-pack-draft.json", import.meta.url), "utf-8"));
 
 const checks = [];
 function check(name, ok, detail = "") {
