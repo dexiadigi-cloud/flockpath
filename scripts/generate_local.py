@@ -16,8 +16,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Prompt text is duplicated here in Python on purpose: this script
-# runs standalone without a Node runtime. The wording matches
-# buildPrompt() in lib/generate.mjs.
+# runs standalone without a Node runtime. The wording matches the
+# former buildPrompt() in lib/generate.mjs (removed Dec 4, 2026,
+# Phase B #26); this Python copy is the live one.
 ROOT = Path(__file__).resolve().parent.parent
 STORE = json.loads((ROOT / "data/engwebp-GEN.json").read_text(encoding="utf-8"))
 

@@ -1,11 +1,12 @@
 import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { verifySession, getPastor } from "../../../../lib/auth.mjs";
 import { BRIDGE_FORMAT, BRIDGE_VERSION } from "../../../../lib/pack.mjs";
 import { expandDraft } from "../../../../lib/generate.mjs";
 import { BOOK_NAMES } from "../../../../lib/refs.mjs";
+import { loadVerseStore } from "../../../../lib/loadVerseStore.mjs";
 
 // Nov 11, 2026, v52, Phase 2 member mode: the pastor side of
 // the send-to-pastor approval bridge. A pastor uploads the
@@ -90,14 +91,14 @@ export async function POST(request) {
   try {
     const refs = [bridge.memoryVerse?.reference, bridge.pastorNote?.verse?.reference,
       ...bridge.adultDevotionals.map((d) => d.scripture?.reference)].filter(Boolean);
-    const books = [...new Set(refs.map((r) => String(r).split(" ")[0]))];
-    for (const book of books) {
-      const f = path.join(process.cwd(), "data", `${translation}-${book}.json`);
-      if (!existsSync(f)) return Response.json({ ok: false, error: `Cannot verify this draft: no verse store for ${book}.` }, { status: 400 });
-      Object.assign(verseStore, JSON.parse(readFileSync(f, "utf-8")));
-    }
-  } catch {
-    return Response.json({ ok: false, error: "Cannot verify this draft." }, { status: 400 });
+    verseStore = loadVerseStore(refs, translation);
+  } catch (e) {
+    // Dec 4, 2026, Phase B #6 + #15: the store rebuild lives
+    // in lib/loadVerseStore.mjs now. badRefs() above already
+    // rejected bad refs and unknown books, so a loader error
+    // here is a missing or corrupt store file.
+    const msg = e?.code === "VERSE_STORE" ? `Cannot verify this draft: ${e.message}` : "Cannot verify this draft.";
+    return Response.json({ ok: false, error: msg }, { status: 400 });
   }
   const importDraft = {
     ...bridge,

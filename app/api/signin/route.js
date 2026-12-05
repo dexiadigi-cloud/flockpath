@@ -14,10 +14,15 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "That sign-in request was not valid." }, { status: 400 });
   }
   try {
-    const session = signInOrCreate(body);
+    const session = await signInOrCreate(body);
     const store = await cookies();
+    // Dec 4, 2026, Phase B #17: the session cookie is
+    // Secure only over https. Localhost sign-in is plain
+    // http, and a Secure cookie would never be sent back
+    // there, so the flag follows the request's own protocol.
+    const secure = new URL(request.url).protocol === "https:";
     store.set("flockpath_session", session.token, {
-      httpOnly: true, sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60,
+      httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60,
     });
     const pastor = getPastor(session.email);
     return Response.json({ ok: true, email: session.email, name: session.name, church: session.church, role: pastor?.role ?? "pastor", denomination: pastor?.denomination ?? "non-denominational" });
@@ -25,14 +30,21 @@ export async function POST(request) {
     const validation = ["Enter a valid email.", "Password must be at least 8 characters.", "Name and church are required.", "Your first name is required."];
     // Nov 4, 2026, lockout: a locked account is not a wrong
     // password, it is a rate limit. 429 says so plainly.
-    const status = validation.includes(e.message) ? 400 : String(e.message).startsWith("Too many wrong passwords") ? 429 : 401;
+    // Dec 4, 2026, Phase B #9: the lockout no longer names
+    // itself in the message (wrong password and locked-out
+    // share one generic message), so the status now rides on
+    // the error's status property, not on matching its text.
+    const status = validation.includes(e.message) ? 400 : e.status ?? 401;
     return Response.json({ ok: false, error: e.message }, { status });
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request) {
   const store = await cookies();
   signOut(store.get("flockpath_session")?.value);
-  store.set("flockpath_session", "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+  // Same conditional Secure as the sign-in set above, so
+  // the clear actually clears a Secure cookie over https.
+  const secure = new URL(request.url).protocol === "https:";
+  store.set("flockpath_session", "", { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 0 });
   return Response.json({ ok: true });
 }

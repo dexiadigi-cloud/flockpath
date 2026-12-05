@@ -64,18 +64,19 @@ export async function GET(request) {
   if (kind !== "pdf") return new Response("Not found.", { status: 404 });
   const id = url.searchParams.get("id") ?? "";
   if (!SAFE_ID.test(id)) return new Response("Not found.", { status: 404 });
+  // Dec 4, 2026, Phase B #4: the library is loaded ONCE per
+  // request and shared by the owner check and the entry
+  // lookup below. A corrupt library throws here (Phase A #1)
+  // and surfaces as a 500, never as an empty list or a
+  // missing page.
+  const library = loadLibrary();
+  const entry = library.find((e) => e.id === id);
   let isOwner = false;
   try {
     const store = await cookies();
     const s = verifySession(store.get("flockpath_session")?.value);
-    if (s) {
-      const entry = loadLibrary().find((e) => e.id === id);
-      isOwner = Boolean(entry && entry.email === s.email);
-    }
+    if (s) isOwner = Boolean(entry && entry.email === s.email);
   } catch { isOwner = false; }
-  const entry = (() => {
-    try { return loadLibrary().find((e) => e.id === id); } catch { return undefined; }
-  })();
   // Mirror the share page: the Genesis demo pack renders
   // even without a library entry, so its PDF must serve
   // the same way. Every other id needs its library entry.

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, statSync, createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { verifySession } from "../../../../../lib/auth.mjs";
 import { resolveNarrationSource } from "../../../../../lib/narration.mjs";
@@ -33,6 +34,9 @@ export async function GET(request, { params }) {
   if (!resolveNarrationSource(draftId, s.email)) return Response.json({ ok: false, error: "This narration belongs to another account." }, { status: 403 });
   const audioPath = path.join(process.cwd(), "data", "narration", draftId, file);
   if (!existsSync(audioPath)) return Response.json({ ok: false, error: "This narration has not been made yet." }, { status: 404 });
-  const bytes = readFileSync(audioPath);
-  return new Response(bytes, { headers: { "Content-Type": "audio/wav", "Content-Length": String(bytes.length), "Content-Disposition": `attachment; filename="${file}"` } });
+  // Dec 4, 2026, Phase B #11: stream the WAV instead of
+  // reading the whole file into memory first. The length
+  // still comes from stat, so the headers are identical.
+  const size = statSync(audioPath).size;
+  return new Response(Readable.toWeb(createReadStream(audioPath)), { headers: { "Content-Type": "audio/wav", "Content-Length": String(size), "Content-Disposition": `attachment; filename="${file}"` } });
 }

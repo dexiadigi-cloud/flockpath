@@ -18,6 +18,21 @@ function draftPath(id) {
   return path.join(DRAFTS, `${id}.json`);
 }
 
+// Dec 4, 2026, Phase B #4: a draft or verse-store file
+// that no longer parses is skipped with a warning, never
+// allowed to throw the whole request. A corrupt single
+// draft reads as not found (same as missing); a corrupt
+// merged store falls back to the legacy file, then to an
+// empty store.
+function safeParseJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf-8"));
+  } catch {
+    console.warn(`[flockpath] skipping corrupt JSON file: ${file}`);
+    return null;
+  }
+}
+
 export async function GET(request) {
   const store = await cookies();
   const s = verifySession(store.get("flockpath_session")?.value);
@@ -25,7 +40,8 @@ export async function GET(request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^job-[a-f0-9]{16}$/.test(id)) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   if (!existsSync(draftPath(id))) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
-  const record = JSON.parse(readFileSync(draftPath(id), "utf-8"));
+  const record = safeParseJson(draftPath(id));
+  if (!record || typeof record !== "object") return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   if (record.email !== s.email) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   // Nov 1, 2026, BSB migration: new jobs write bsb-<id>-merged.json.
   // Fall back to the old engwebp merged file only for drafts
@@ -40,7 +56,8 @@ export async function GET(request) {
   const mergedName = `${translation}-${id}-merged.json`;
   const mergedPath = path.join(process.cwd(), "data", mergedName);
   const legacyPath = path.join(process.cwd(), "data", `engwebp-${id}-merged.json`);
-  const verseStore = existsSync(mergedPath) ? JSON.parse(readFileSync(mergedPath, "utf-8")) : (existsSync(legacyPath) ? JSON.parse(readFileSync(legacyPath, "utf-8")) : {});
+  const merged = existsSync(mergedPath) ? safeParseJson(mergedPath) : null;
+  const verseStore = merged ?? (existsSync(legacyPath) ? safeParseJson(legacyPath) ?? {} : {});
   // Nov 11, 2026, v52: a member-submitted draft carries its
   // flag and the member's name, so the review page can say
   // who sent it and the pastor can judge it as a submission.
@@ -54,7 +71,8 @@ export async function DELETE(request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^job-[a-f0-9]{16}$/.test(id)) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   if (!existsSync(draftPath(id))) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
-  const record = JSON.parse(readFileSync(draftPath(id), "utf-8"));
+  const record = safeParseJson(draftPath(id));
+  if (!record || typeof record !== "object") return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   if (record.email !== s.email) return Response.json({ ok: false, error: "Draft not found." }, { status: 404 });
   unlinkSync(draftPath(id));
   return Response.json({ ok: true });
@@ -62,9 +80,22 @@ export async function DELETE(request) {
 
 export function listDraftsFor(email) {
   if (!existsSync(DRAFTS)) return [];
-  return readdirSync(DRAFTS)
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => JSON.parse(readFileSync(path.join(DRAFTS, f), "utf-8")))
-    .filter((r) => r.email === email)
-    .map((r) => ({ id: r.id, title: r.draft.title, passage: r.draft.passage, createdAt: r.createdAt, memberSubmitted: Boolean(r.memberSubmitted), submittedBy: r.submittedBy ?? "" }));
+  const out = [];
+  for (const f of readdirSync(DRAFTS).filter((f) => f.endsWith(".json"))) {
+    const file = path.join(DRAFTS, f);
+    let r;
+    try {
+      r = JSON.parse(readFileSync(file, "utf-8"));
+    } catch {
+      console.warn(`[flockpath] skipping corrupt draft file: ${file}`);
+      continue;
+    }
+    if (!r || typeof r !== "object" || r.email !== email) continue;
+    if (!r.draft || typeof r.draft !== "object") {
+      console.warn(`[flockpath] skipping malformed draft file: ${file}`);
+      continue;
+    }
+    out.push({ id: r.id, title: r.draft.title, passage: r.draft.passage, createdAt: r.createdAt, memberSubmitted: Boolean(r.memberSubmitted), submittedBy: r.submittedBy ?? "" });
+  }
+  return out;
 }

@@ -32,7 +32,7 @@ if (!email || !newPassword) {
   process.exit(2);
 }
 try {
-  const pastor = resetPassword(email, newPassword);
+  const pastor = await resetPassword(email, newPassword);
   console.log(`Password reset for ${pastor.email}. Sign in with the new password.`);
 } catch (e) {
   console.error(`Could not reset: ${e.message}`);

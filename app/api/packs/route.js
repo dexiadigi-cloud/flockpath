@@ -1,9 +1,8 @@
 import { cookies } from "next/headers";
-import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
 import { verifySession, loadLibrary, saveToLibrary } from "../../../lib/auth.mjs";
 import { lockPack } from "../../../lib/pack.mjs";
 import { copyNarration } from "../../../lib/narration.mjs";
+import { loadVerseStore } from "../../../lib/loadVerseStore.mjs";
 
 async function session() {
   const store = await cookies();
@@ -38,6 +37,10 @@ export async function POST(request) {
   // files, so a Spanish pack verifies against the Spanish
   // store, not BSB. A legacy pack carries no translation and
   // verifies against BSB, as before.
+  // Dec 4, 2026, Phase B #6 + #15: the store rebuild lives
+  // in lib/loadVerseStore.mjs now, shared with the personal
+  // and import routes; it validates every ref before any
+  // file path is built.
   const translation = (body.pack?.translation === "rv1909" || body.pack?.translation === "spabes") ? body.pack.translation : "bsb";
   try {
     // Nov 5, 2026, round-3 cover note: the pastor-note verse
@@ -45,14 +48,10 @@ export async function POST(request) {
     // book joins the store rebuild, or a valid note verse
     // would fail verification as an unknown reference.
     const refs = [body.pack.memoryVerse?.reference, body.pack.pastorNote?.verse?.reference, ...(body.pack.adultDevotionals ?? []).map((d) => d.scripture?.reference)].filter(Boolean);
-    const books = [...new Set(refs.map((r) => String(r).split(" ")[0]))];
-    for (const book of books) {
-      const f = path.join(process.cwd(), "data", `${translation}-${book}.json`);
-      if (!existsSync(f)) return Response.json({ ok: false, error: `Cannot verify this pack: no verse store for ${book}.` }, { status: 400 });
-      Object.assign(store, JSON.parse(readFileSync(f, "utf-8")));
-    }
-  } catch {
-    return Response.json({ ok: false, error: "Cannot verify this pack." }, { status: 400 });
+    store = loadVerseStore(refs, translation);
+  } catch (e) {
+    const msg = e?.code === "VERSE_STORE" ? `Cannot verify this pack: ${e.message}` : "Cannot verify this pack.";
+    return Response.json({ ok: false, error: msg }, { status: 400 });
   }
   const verified = lockPack(body.pack, store, translation);
   if (!verified.ok) return Response.json({ ok: false, error: `Pack does not verify: ${verified.errors.join(" ")}` }, { status: 400 });

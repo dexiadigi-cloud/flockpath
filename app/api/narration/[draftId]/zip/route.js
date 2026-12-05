@@ -30,11 +30,22 @@ function crc32(buf) {
 }
 
 function buildZip(files) {
-  // files: [{ name, data: Buffer }]
+  // files: an iterable of { name, data: Buffer }, consumed
+  // one at a time. Dec 4, 2026, Phase B #11: the caller
+  // used to read every WAV up front with
+  // names.map(readFileSync) and only then build the zip,
+  // holding all the audio in memory twice over (the files
+  // array plus the zip). Now each file is read and folded
+  // into the zip parts before the next one is touched.
+  // (The finished zip is still one Buffer, so Content-Length
+  // is unchanged; true streaming would need chunked encoding
+  // and is not attempted here.)
   const localParts = [];
   const centralParts = [];
   let offset = 0;
+  let count = 0;
   for (const { name, data } of files) {
+    count++;
     const nameBuf = Buffer.from(name, "utf-8");
     const crc = crc32(data);
     const local = Buffer.alloc(30);
@@ -77,8 +88,8 @@ function buildZip(files) {
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(0, 4);
   end.writeUInt16LE(0, 6);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
+  end.writeUInt16LE(count, 8);
+  end.writeUInt16LE(count, 10);
   end.writeUInt32LE(centralSize, 12);
   end.writeUInt32LE(centralStart, 16);
   end.writeUInt16LE(0, 20);
@@ -100,8 +111,14 @@ export async function GET(request, { params }) {
       .sort();
   } catch { /* no directory yet */ }
   if (!names.length) return Response.json({ ok: false, error: "This pack has no narration to download yet." }, { status: 404 });
-  const files = names.map((name) => ({ name, data: readFileSync(path.join(dir, name)) }));
-  const zip = buildZip(files);
+  // Dec 4, 2026, Phase B #11: read one WAV at a time and
+  // feed it straight into the zip builder (a generator, so
+  // no second file is read until the previous one is folded
+  // in), instead of reading all of them into an array first.
+  function* readWavs() {
+    for (const name of names) yield { name, data: readFileSync(path.join(dir, name)) };
+  }
+  const zip = buildZip(readWavs());
   return new Response(zip, {
     headers: {
       "Content-Type": "application/zip",

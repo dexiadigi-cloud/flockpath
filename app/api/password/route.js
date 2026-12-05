@@ -12,7 +12,7 @@ export async function POST(request) {
   if (!s) return Response.json({ ok: false, error: "Sign in first." }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   try {
-    changePassword(s.email, body.currentPassword, body.newPassword);
+    await changePassword(s.email, body.currentPassword, body.newPassword);
     return Response.json({ ok: true });
   } catch (e) {
     return Response.json({ ok: false, error: e.message }, { status: 400 });

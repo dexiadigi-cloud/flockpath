@@ -34,9 +34,23 @@ export async function POST(request) {
   try {
     let pastor = getPastor(s.email);
     if (!pastor) return Response.json({ ok: false, error: "Pastor not found." }, { status: 404 });
+    // Dec 4, 2026, Phase B #7: apply EVERY provided field,
+    // then return ONE response. The settings UI today sends
+    // one field per request (TraditionSettings sends
+    // denomination, DoctrinalProfile sends doctrinalStatement,
+    // NarrationSettings sends narrationVoice,
+    // AppLanguageSettings sends appLanguage), so each of
+    // those still works exactly as before; a request that
+    // carries several fields now saves all of them instead
+    // of only the first. A setter still throws on an unknown
+    // value, so a later bad field leaves the earlier fields
+    // saved and reports the error.
+    const messages = [];
+    let changed = false;
     if (body.denomination !== undefined) {
       pastor = setDenomination(s.email, body.denomination);
-      return Response.json({ ok: true, ...pastor, message: denominationMessage(pastor.denomination) });
+      messages.push(denominationMessage(pastor.denomination));
+      changed = true;
     }
     if (body.narrationVoice) {
       // Nov 11, 2026, v54, Phase 4 audio narration: the
@@ -44,20 +58,24 @@ export async function POST(request) {
       // voices (v62 lineup, am_liam_echo default). An unknown
       // voice is refused by the setter.
       pastor = setNarrationVoice(s.email, body.narrationVoice);
-      return Response.json({ ok: true, ...pastor, message: "Saved. New narrations use this voice." });
+      messages.push("Saved. New narrations use this voice.");
+      changed = true;
     }
     if (body.appLanguage !== undefined) {
       // Nov 20, 2026, v62 (item 1): the app language. An
       // unknown value is refused by the setter. The app
       // reloads to the new language on the next navigation.
       pastor = setAppLanguage(s.email, body.appLanguage);
-      return Response.json({ ok: true, ...pastor, message: "Saved. The app now uses this language." });
+      messages.push("Saved. The app now uses this language.");
+      changed = true;
     }
     if (body.doctrinalStatement !== undefined) {
       pastor = setDoctrinalStatement(s.email, body.doctrinalStatement);
-      return Response.json({ ok: true, ...pastor, message: "Saved. It steers the writing model for your future packs, and review will flag anything that leans against it." });
+      messages.push("Saved. It steers the writing model for your future packs, and review will flag anything that leans against it.");
+      changed = true;
     }
-    return Response.json({ ok: false, error: "Nothing to save." }, { status: 400 });
+    if (!changed) return Response.json({ ok: false, error: "Nothing to save." }, { status: 400 });
+    return Response.json({ ok: true, ...pastor, message: messages.join(" ") });
   } catch (e) {
     return Response.json({ ok: false, error: e.message }, { status: 400 });
   }
